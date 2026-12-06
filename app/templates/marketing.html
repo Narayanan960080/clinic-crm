@@ -30,6 +30,7 @@
     <button class="nav-burger" type="button" id="nav-burger" aria-expanded="false" aria-controls="site-nav">Menu</button>
     <nav class="site-nav" id="site-nav" aria-label="Primary">
       <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
       <a href="#support">Support</a>
       <a class="btn" href="/login">Login</a>
     </nav>
@@ -38,13 +39,17 @@
 <main id="main" class="page-marketing">
   <div class="wrap hero">
     <div class="hero-copy">
-      <span class="eyebrow">Built for clinics</span>
+      <div class="hero-eyebrow-row">
+        <span class="eyebrow">Built for clinics</span>
+        <span class="mobile-soon-pill">Mobile app coming soon</span>
+      </div>
       <h1>Patients, appointments and history in one simple place.</h1>
       <p class="lede">Clinic CRM helps your front desk register patients, schedule visits and look up past records quickly, so your team spends less time on paperwork.</p>
       <div class="hero-actions">
         <a class="btn btn-lg" href="/login">Login to your CRM</a>
         <a class="btn btn-lg btn-line" href="#features">See features</a>
       </div>
+      {% with compact=true %}{% include "partials/mobile-coming-soon.html" %}{% endwith %}
     </div>
     <div class="preview-card">
       <div class="preview-head"><strong>Today's appointments</strong></div>
@@ -83,6 +88,45 @@
           <svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="14" width="5" height="6" rx="2"/><rect x="17" y="14" width="5" height="6" rx="2"/></svg>
           <h3>CRM access and basic support</h3>
           <p>Full CRM access with basic support from our team whenever you need help.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="pricing" id="pricing">
+    <div class="wrap pricing-inner">
+      <div class="section-intro">
+        <h2>Simple pricing for small clinics</h2>
+        <p>One clinic, a small team, and the tools you use every day. Prices exclude 18% GST.</p>
+      </div>
+      <div class="pricing-grid">
+        <article class="price-card price-card-featured">
+          <p class="price-eyebrow">Starter</p>
+          <p class="price-amount"><span class="price-currency">₹</span>599<span class="price-period">/month</span></p>
+          <p class="price-alt">or <strong>₹5,990/year</strong> (~₹499/mo, two months free)</p>
+          <ul class="price-list">
+            <li><strong>1</strong> clinic location</li>
+            <li><strong>2</strong> staff logins (doctor + front desk)</li>
+            <li>Patient registration &amp; records</li>
+            <li>Appointments (week &amp; month calendar)</li>
+            <li>Visit history, prescriptions &amp; documents</li>
+            <li>Email support · secure cloud backup</li>
+          </ul>
+          <a class="btn" href="/support">Get Starter</a>
+        </article>
+        <article class="price-card price-card-setup">
+          <p class="price-eyebrow">One-time setup</p>
+          <p class="price-amount"><span class="price-currency">₹</span>2,999</p>
+          <p class="price-alt"><strong>₹0 setup</strong> when you pay yearly upfront</p>
+          <ul class="price-list">
+            <li>Clinic profile &amp; branding</li>
+            <li>Up to <strong>2</strong> user accounts configured</li>
+            <li>45-minute onboarding call</li>
+            <li>Optional import of up to 100 existing patients</li>
+            <li>Help with first appointments on go-live day</li>
+          </ul>
+          <p class="hint price-note">Self-serve signup with no import: <strong>no setup fee</strong>.</p>
+          <a class="btn btn-line" href="/support">Talk to us</a>
         </article>
       </div>
     </div>

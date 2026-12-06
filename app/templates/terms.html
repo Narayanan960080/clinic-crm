@@ -1,11 +1,12 @@
 {% extends "base_public.html" %}
 {% block title %}Terms and conditions · Clinic CRM{% endblock %}
 {% block meta %}
-<meta name="description" content="Terms and conditions for using Clinic CRM by Quantamloop Innovation Private Limited.">
+<meta name="description" content="Terms and conditions for Clinic SaaS CRM and Clinic CRM by Quantamloop Innovation Private Limited.">
 <link rel="canonical" href="{{ base_url }}/terms">
 <meta name="robots" content="index, follow">
 {% endblock %}
 {% block body %}
+{% if not app_embed|default(false) %}
 <header class="site-header">
   <div class="site-header-inner">
     <a class="brand" href="/">
@@ -18,29 +19,63 @@
     </nav>
   </div>
 </header>
-<main id="main" class="wrap legal-page">
+{% endif %}
+<main id="main" class="wrap legal-page{% if app_embed|default(false) %} legal-embed{% endif %}">
   <h1>Terms and conditions</h1>
-  <p class="lede">By using Clinic CRM you agree to these terms. If you do not agree, please do not use the service.</p>
+  <p class="lede">These terms govern your use of <strong>Clinic SaaS CRM</strong> (mobile app), the Clinic CRM website, and related APIs. By registering or signing in, you agree to these terms and our <a href="/privacy">Privacy policy</a>.</p>
+  <p class="legal-meta">Effective date: 6 December 2026 · Last updated: 6 December 2026</p>
+
   <h2>Service</h2>
-  <p>Clinic CRM is clinic management software for registering patients, scheduling appointments and viewing records. Features may change as we improve the product.</p>
+  <p>Clinic CRM is clinic management software for registering patients, scheduling appointments and viewing records. Features may change as we improve the product. The mobile app requires an internet connection to reach your clinic’s API server.</p>
+
+  <h2>Eligibility</h2>
+  <p>You must be at least 18 years old and authorised to act on behalf of a clinic or healthcare practice to create an account.</p>
+
   <h2>Your account</h2>
-  <p>You are responsible for keeping login details secure and for activity under your account. Notify us promptly if you suspect unauthorised access.</p>
-  <h2>Clinic data</h2>
-  <p>You retain ownership of patient and clinic data you enter. You grant us permission to host and process that data only to provide and support the service.</p>
+  <p>You are responsible for keeping login details secure and for all activity under your account. Notify us promptly at <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a> if you suspect unauthorised access.</p>
+
+  <h2>Clinic and patient data</h2>
+  <p>You retain ownership of patient and clinic data you enter. You grant us permission to host and process that data only to provide and support the service. You agree to obtain any patient consents required by law and not to upload unlawful or harmful content.</p>
+
   <h2>Acceptable use</h2>
-  <p>Do not misuse the service, attempt to break security, upload unlawful content or use Clinic CRM in a way that harms others or violates applicable law.</p>
+  <p>Do not misuse the service, attempt to break security, scrape other users’ data, upload malware, or use Clinic CRM in a way that harms others or violates applicable law.</p>
+
+  <h2>Account deletion and data</h2>
+  <div class="legal-callout">
+    <p><strong>You can delete your account and personal login data in the Clinic SaaS CRM app: Settings → Delete account.</strong> This deactivates your login and removes your personal profile fields from our systems as described in the Privacy policy. Remaining clinic records may be kept for other users at your clinic until removed by your administrator or until the clinic is deactivated.</p>
+  </div>
+
   <h2>Support</h2>
-  <p>Basic support is available during published support hours at <a href="mailto:support@quantamloop.example">support@quantamloop.example</a>. We aim to respond within a reasonable time but do not guarantee a specific resolution time.</p>
+  <p>Support is available at:</p>
+  <ul class="legal-list">
+    <li>Email: <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a></li>
+    <li>Phone: <a href="tel:+917019191057">+91 7019191057</a></li>
+  </ul>
+  <p>We aim to respond within a reasonable time but do not guarantee a specific resolution time unless agreed in writing.</p>
+
   <h2>Availability</h2>
-  <p>We work to keep Clinic CRM available but planned maintenance or outages may occur. We are not liable for indirect losses from temporary unavailability.</p>
+  <p>We work to keep Clinic CRM available but planned maintenance, network issues or outages may occur. We are not liable for indirect losses from temporary unavailability.</p>
+
+  <h2>Fees</h2>
+  <p>If we offer paid plans, fees and billing terms will be presented separately. Free or trial tiers may be changed or discontinued with notice where required.</p>
+
+  <h2>Intellectual property</h2>
+  <p>We own the Clinic CRM software, branding and documentation. You receive a limited, non-exclusive licence to use the service for your clinic’s internal operations.</p>
+
+  <h2>Disclaimer</h2>
+  <p>Clinic CRM is an administrative tool. It does not provide medical advice, diagnosis or treatment. You are responsible for clinical decisions and regulatory compliance.</p>
+
   <h2>Limitation of liability</h2>
-  <p>To the extent permitted by law, our total liability for claims relating to the service is limited to the fees you paid us for Clinic CRM in the twelve months before the claim, or zero if the service is provided without charge.</p>
+  <p>To the extent permitted by law, our total liability for claims relating to the service is limited to the fees you paid us for Clinic CRM in the twelve months before the claim, or zero if the service is provided without charge. Nothing in these terms limits liability that cannot be limited under Indian law.</p>
+
   <h2>Governing law</h2>
-  <p>These terms are governed by the laws of India. Courts in India shall have exclusive jurisdiction, subject to mandatory consumer protections where they apply.</p>
+  <p>These terms are governed by the laws of India. Courts in India shall have jurisdiction, subject to mandatory consumer protections where they apply.</p>
+
   <h2>Contact</h2>
-  <p>Quantamloop Innovation Private Limited — <a href="mailto:support@quantamloop.example">support@quantamloop.example</a></p>
-  <p class="legal-meta">Last updated: October 2026</p>
+  <p><strong>Quantamloop Innovation Private Limited</strong><br>
+  <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a> · <a href="tel:+917019191057">+91 7019191057</a></p>
 </main>
+{% if not app_embed|default(false) %}
 <footer class="site-footer">
   <div class="wrap site-footer-inner">
     <div class="site-footer-brand">
@@ -53,4 +88,5 @@
     </nav>
   </div>
 </footer>
+{% endif %}
 {% endblock %}

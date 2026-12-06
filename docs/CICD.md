@@ -1,7 +1,9 @@
 # CI/CD — GitHub → GCP VM
 
-Production host: **http://35.255.220.44:8000**  
+Production host: **http://35.223.234.20:8000** (`clinic-server`, `us-central1-a`)  
 App path on VM: **`/opt/clinic-crm`**
+
+See also [DEPLOY_CLINIC_SERVER.md](DEPLOY_CLINIC_SERVER.md).
 
 ## Repository
 
@@ -15,7 +17,7 @@ In the repo: **Settings → Secrets and variables → Actions**, add:
 
 | Secret | Value |
 |--------|--------|
-| `GCP_HOST` | `35.255.220.44` |
+| `GCP_HOST` | `35.223.234.20` |
 | `GCP_USER` | `ubuntu` |
 | `GCP_SSH_KEY` | Private key that can SSH as `ubuntu` (e.g. `~/.ssh/gcp_server_ed25519`) |
 

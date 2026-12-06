@@ -1,12 +1,21 @@
 import os
 import re
 from contextlib import contextmanager
+from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 import pymysql
 from pymysql.cursors import DictCursor
 
-DEFAULT_URL = "mysql+pymysql://clinic:clinic_pass@127.0.0.1:3306/clinic_crm"
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+except ImportError:
+    pass
+
+# Local Docker maps MySQL to 3307 (see .env.example); production sets DATABASE_URL.
+DEFAULT_URL = "mysql+pymysql://clinic:clinic_pass@127.0.0.1:3307/clinic_crm"
 
 
 def database_url() -> str:

@@ -577,6 +577,7 @@ def _appointment_item(row) -> dict:
     return {
         "id": row["id"],
         "patient": row["patient_name"],
+        "phone": (row.get("patient_phone") or row.get("phone") or "").strip(),
         "time": format_time(row["start_time"]),
         "time_24": format_time_24(row["start_time"]),
         "doctor": row["doctor_name"],
@@ -596,7 +597,8 @@ def list_appointments_range(start: date, end: date, clinic_id: int = 0) -> list[
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT a.*, p.full_name AS patient_name, d.name AS doctor_name
+                SELECT a.*, p.full_name AS patient_name, p.phone AS patient_phone,
+                       d.name AS doctor_name
                 FROM appointments a
                 JOIN patients p ON p.id = a.patient_id
                 JOIN doctors d ON d.id = a.doctor_id
@@ -628,7 +630,8 @@ def list_today_appointments(clinic_id: int = 0) -> list[dict]:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT a.*, p.full_name AS patient_name, d.name AS doctor_name
+                SELECT a.*, p.full_name AS patient_name, p.phone AS patient_phone,
+                       d.name AS doctor_name
                 FROM appointments a
                 JOIN patients p ON p.id = a.patient_id
                 JOIN doctors d ON d.id = a.doctor_id

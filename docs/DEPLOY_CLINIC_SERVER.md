@@ -1,0 +1,74 @@
+# Deploy to `clinic-server` (GCP)
+
+| Field | Value |
+|--------|--------|
+| VM name | `clinic-server` |
+| Zone | `us-central1-a` |
+| External IP | **35.223.234.20** (may change on stop/start — use a static IP for production) |
+| Internal IP | 10.128.0.2 |
+| App URL | **http://35.223.234.20:8000** |
+
+Website (marketing, login, privacy, terms) and JSON API (`/api/v1/…`) are served by the same FastAPI app on port **8000**.
+
+## Night pause (save cost)
+
+Attached policy **`clinic-night-pause`** on `clinic-server`:
+
+| Action | Time (IST) |
+|--------|------------|
+| **Stop** | **11:00 PM** daily |
+| **Start** | **8:00 AM** daily |
+
+Timezone: `Asia/Kolkata`. Outside that window the site/API are offline. **External IP may change** after each start unless you use a [static IP](https://cloud.google.com/compute/docs/ip-addresses/reserve-static-external-ip-address).
+
+To remove or change times:
+
+```bash
+gcloud config set project clinic-saas-516807
+gcloud compute instances remove-resource-policies clinic-server --zone=us-central1-a --resource-policies=clinic-night-pause
+# edit schedules:
+gcloud compute resource-policies delete clinic-night-pause --region=us-central1
+```
+
+## One-time VM setup
+
+1. **SSH access** — add your public key to `ubuntu` on the VM (GCP Console → Compute Engine → `clinic-server` → Edit → SSH keys), or use `gcloud compute ssh clinic-server --zone=us-central1-a`.
+
+2. **Firewall** — allow TCP **22**, **80**, and **8000** (or map 80 → 8000 later with nginx).
+
+3. **Install Docker** on Ubuntu, then clone and start:
+
+```bash
+sudo mkdir -p /opt/clinic-crm
+sudo git clone https://github.com/Narayanan960080/clinic-crm.git /opt/clinic-crm
+cd /opt/clinic-crm
+cp .env.example .env   # edit secrets if needed
+sudo docker compose up -d --build
+```
+
+4. **Verify**:
+
+```bash
+curl -s http://127.0.0.1:8000/api/v1/health
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/privacy
+```
+
+From your laptop: `http://35.223.234.20:8000/`
+
+## GitHub Actions (optional)
+
+Update repository secret **`GCP_HOST`** to `35.223.234.20`. Keep `GCP_USER=ubuntu` and `GCP_SSH_KEY` as the private key that works on this VM.
+
+## Manual updates
+
+```bash
+cd /opt/clinic-crm && ./scripts/deploy.sh
+```
+
+## Mobile app
+
+Set **API base URL** to:
+
+`http://35.223.234.20:8000`
+
+(Privacy and terms open at `/privacy` and `/terms` on the same host.)

@@ -146,6 +146,23 @@ def migrate_clinic_scope(cur) -> None:
             pass
 
 
+def migrate_clinic_profile_fields(cur) -> None:
+    cur.execute("SHOW TABLES LIKE 'clinics'")
+    if not cur.fetchone():
+        return
+    if not _column_exists(cur, "clinics", "pincode"):
+        cur.execute("ALTER TABLE clinics ADD COLUMN pincode VARCHAR(16) NULL AFTER address")
+    if not _column_exists(cur, "clinics", "state"):
+        cur.execute("ALTER TABLE clinics ADD COLUMN state VARCHAR(64) NULL AFTER pincode")
+    if not _column_exists(cur, "clinics", "clinic_code"):
+        cur.execute(
+            "ALTER TABLE clinics ADD COLUMN clinic_code VARCHAR(8) NULL AFTER state"
+        )
+    from app.admin_db import backfill_clinic_codes
+
+    backfill_clinic_codes(cur)
+
+
 def migrate_active_flags(cur) -> None:
     cur.execute("SHOW TABLES LIKE 'clinics'")
     if not cur.fetchone():
@@ -170,6 +187,7 @@ def ensure_schema() -> None:
                     cur.execute(statement)
                 migrate_clinic_scope(cur)
                 migrate_active_flags(cur)
+                migrate_clinic_profile_fields(cur)
         from app.admin_db import ensure_builtin_clinic_users
 
         ensure_builtin_clinic_users()

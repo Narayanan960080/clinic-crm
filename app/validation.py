@@ -65,6 +65,43 @@ def validate_clinic_fields(name: str, phone: str, address: str) -> str | None:
     return validate_address(address, False)
 
 
+def validate_pincode_optional(pincode: str) -> str | None:
+    digits = re.sub(r"\D", "", pincode or "")
+    if not digits:
+        return None
+    if len(digits) != 6:
+        return "Enter a 6-digit PIN code, or leave it blank."
+    return None
+
+
+def validate_state_optional(state: str) -> str | None:
+    text = (state or "").strip()
+    if not text:
+        return None
+    if len(text) < 2 or _letters(text) < 2:
+        return "Enter a valid state name, or leave it blank."
+    return None
+
+
+def validate_profile_update(
+    name: str,
+    email: str,
+    address: str,
+    pincode: str = "",
+    state: str = "",
+) -> str | None:
+    for check in (
+        validate_name(name, "Full name"),
+        validate_email_optional(email),
+        validate_address(address, False),
+        validate_pincode_optional(pincode),
+        validate_state_optional(state),
+    ):
+        if check:
+            return check
+    return None
+
+
 def validate_clinic_user_fields(name: str, phone: str, email: str) -> str | None:
     err = validate_name(name, "Full name")
     if err:

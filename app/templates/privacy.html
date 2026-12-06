@@ -1,11 +1,12 @@
 {% extends "base_public.html" %}
 {% block title %}Privacy policy · Clinic CRM{% endblock %}
 {% block meta %}
-<meta name="description" content="Privacy policy for Clinic CRM by Quantamloop Innovation Private Limited.">
+<meta name="description" content="Privacy policy for the Clinic SaaS CRM mobile app and Clinic CRM web service by Quantamloop Innovation Private Limited.">
 <link rel="canonical" href="{{ base_url }}/privacy">
 <meta name="robots" content="index, follow">
 {% endblock %}
 {% block body %}
+{% if not app_embed|default(false) %}
 <header class="site-header">
   <div class="site-header-inner">
     <a class="brand" href="/">
@@ -18,25 +19,90 @@
     </nav>
   </div>
 </header>
-<main id="main" class="wrap legal-page">
+{% endif %}
+<main id="main" class="wrap legal-page{% if app_embed|default(false) %} legal-embed{% endif %}">
   <h1>Privacy policy</h1>
-  <p class="lede">This policy explains how Clinic CRM handles information when you use our website and clinic tools.</p>
+  <p class="lede">This policy describes how <strong>Clinic SaaS CRM</strong> (the mobile app) and <strong>Clinic CRM</strong> (the website and API) collect, use, store and delete information.</p>
+  <p class="legal-meta">Effective date: 6 December 2026 · Last updated: 6 December 2026</p>
+
   <h2>Who we are</h2>
-  <p>Clinic CRM is provided by Quantamloop Innovation Private Limited. For privacy questions, contact us at <a href="mailto:support@quantamloop.example">support@quantamloop.example</a>.</p>
-  <h2>Information you provide</h2>
-  <p>When your clinic uses Clinic CRM, you may enter patient names, contact details, appointment notes and other records needed to run the clinic. You are responsible for collecting patient consent as required by your local laws.</p>
+  <p>Clinic CRM is operated by <strong>Quantamloop Innovation Private Limited</strong> (“we”, “us”, “our”).</p>
+  <p>Privacy and data requests:</p>
+  <ul class="legal-list">
+    <li>Email: <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a></li>
+    <li>Phone: <a href="tel:+917019191057">+91 7019191057</a></li>
+  </ul>
+
+  <h2>Who this applies to</h2>
+  <p>This policy applies to clinic staff and administrators who create an account and use Clinic SaaS CRM on Android (and related services). It does not apply to patient-facing marketing pages unless you contact us directly.</p>
+  <p><strong>Clinic patient records:</strong> Your clinic is responsible for lawful collection of patient data and for informing patients. We process patient information you enter only to provide the CRM service to your clinic.</p>
+
+  <h2>Information we collect</h2>
+  <p><strong>Account and clinic registration</strong></p>
+  <ul class="legal-list">
+    <li>Name, username, email address (optional), mobile phone number, password (stored as a secure hash on our servers—not as plain text)</li>
+    <li>Clinic name, clinic address (optional), clinic phone (optional)</li>
+  </ul>
+  <p><strong>Operational data you enter</strong></p>
+  <ul class="legal-list">
+    <li>Patient names, contact details, appointments, notes and related clinic records needed to run your practice</li>
+  </ul>
+  <p><strong>Technical data</strong></p>
+  <ul class="legal-list">
+    <li>API session token stored locally on your device after login (via the app’s secure storage) so you stay signed in</li>
+    <li>Server logs (such as IP address, request time and error logs) for security and reliability</li>
+  </ul>
+  <p>We do <strong>not</strong> sell your data or patient lists. We do not use in-app advertising SDKs in Clinic SaaS CRM.</p>
+
   <h2>How we use information</h2>
-  <p>We use account and support information to operate the service, respond to requests and improve reliability. We do not sell patient data.</p>
-  <h2>Storage and security</h2>
-  <p>Data is stored on systems we operate or contract with, using access controls and encryption in transit where supported. No online service can guarantee perfect security; please use strong passwords and limit who can sign in.</p>
-  <h2>Retention</h2>
-  <p>We keep information for as long as your clinic uses the service and as needed to meet legal, billing or support obligations. You may request deletion of support correspondence when it is no longer required.</p>
-  <h2>Your choices</h2>
-  <p>Clinic staff can update or remove records they enter, subject to your clinic’s own policies and applicable law. Contact us if you need help with account access or data questions.</p>
-  <h2>Updates</h2>
-  <p>We may update this policy from time to time. The current version is always published on this page.</p>
-  <p class="legal-meta">Last updated: October 2026</p>
+  <ul class="legal-list">
+    <li>Provide login, patient lists, appointments, dashboard and related CRM features</li>
+    <li>Authenticate API requests and protect accounts</li>
+    <li>Respond to support requests and fix errors</li>
+    <li>Meet legal obligations where required</li>
+  </ul>
+
+  <h2>Legal bases (India)</h2>
+  <p>We process account data to perform our contract with your clinic (providing the service). We process patient data you enter as a <strong>data processor</strong> on your clinic’s instructions; your clinic is responsible for patient consent and compliance with applicable health-privacy laws.</p>
+
+  <h2>Sharing with third parties</h2>
+  <p>We share data only with:</p>
+  <ul class="legal-list">
+    <li>Infrastructure providers that host our servers and databases (under confidentiality and security obligations)</li>
+    <li>Authorities when required by law or to protect rights and safety</li>
+  </ul>
+  <p>We do not share patient data with advertisers or data brokers.</p>
+
+  <h2>Storage, security and retention</h2>
+  <p>Data is stored on servers we operate or contract with, protected by access controls and encryption in transit (HTTPS/TLS where configured). No system is 100% secure—use strong passwords and limit staff access.</p>
+  <p>We retain data while your account is active and as needed for support, security and legal requirements. When you delete your account (see below), we deactivate your login and remove or anonymise your personal profile fields as described in the app.</p>
+
+  <h2>Delete your data (account deletion)</h2>
+  <div class="legal-callout">
+    <p><strong>You can delete your account and personal login data in the Clinic SaaS CRM app: open Settings → Delete account.</strong> This deactivates your login and removes your personal details (such as name, username, email and phone) from our systems. Clinic records entered by your team may remain for other active users at your clinic until your clinic administrator removes them or the clinic is fully deactivated.</p>
+    <p>You can also email <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a> or call <a href="tel:+917019191057">+91 7019191057</a> for help with access or deletion requests.</p>
+  </div>
+
+  <h2>Your rights and choices</h2>
+  <ul class="legal-list">
+    <li>Access or update profile information through the service where available</li>
+    <li>Delete your user account via <strong>Settings → Delete account</strong> in the app</li>
+    <li>Contact us to raise privacy questions or complaints</li>
+  </ul>
+
+  <h2>Children</h2>
+  <p>Clinic SaaS CRM is a business tool for clinic staff. It is not directed at children under 18, and we do not knowingly collect personal data from children.</p>
+
+  <h2>International transfers</h2>
+  <p>Our primary hosting is in India. If you access the service from other countries, your data may be processed in India or where our infrastructure providers operate, subject to appropriate safeguards.</p>
+
+  <h2>Changes to this policy</h2>
+  <p>We may update this policy. The current version is always on this page. Material changes may be notified in the app or by email where appropriate.</p>
+
+  <h2>Google Play</h2>
+  <p>This policy supports the Clinic SaaS CRM listing on Google Play. For Play Console “Data safety”, we collect account and clinic operational data as described above; deletion is available in-app as stated.</p>
 </main>
+{% if not app_embed|default(false) %}
 <footer class="site-footer">
   <div class="wrap site-footer-inner">
     <div class="site-footer-brand">
@@ -49,4 +115,5 @@
     </nav>
   </div>
 </footer>
+{% endif %}
 {% endblock %}

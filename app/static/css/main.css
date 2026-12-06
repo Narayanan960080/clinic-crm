@@ -205,6 +205,118 @@ h1, h2, h3, p { margin: 0; }
   border-bottom: 1px solid var(--line);
 }
 .features-inner { padding-top: 72px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 40px; }
+.hero-eyebrow-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+.mobile-soon-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--link);
+  background: var(--lime-soft);
+  border: 1px solid var(--lime);
+}
+.mobile-soon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  border-radius: 16px;
+  border: 1px dashed var(--line);
+  background: linear-gradient(135deg, var(--lime-soft), var(--card));
+}
+.mobile-soon-compact {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+}
+.content > .mobile-soon-compact {
+  margin: 0 0 16px;
+  max-width: 100%;
+}
+.mobile-soon-badge {
+  flex-shrink: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fff;
+  background: var(--green);
+}
+.mobile-soon-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--copy);
+  font-weight: 600;
+}
+.mobile-soon-text strong { font-weight: 800; }
+.pricing { padding: 56px 0; background: var(--card); border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.pricing-inner { display: flex; flex-direction: column; gap: 28px; }
+.pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 20px;
+  align-items: stretch;
+}
+.price-card {
+  padding: 28px 24px;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.price-card-featured { border-color: var(--lime); box-shadow: 0 12px 40px rgba(46, 68, 53, 0.08); }
+.price-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--link);
+}
+.price-amount {
+  margin: 0;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.price-currency { font-size: 28px; vertical-align: top; }
+.price-period { font-size: 16px; font-weight: 700; color: var(--muted); }
+.price-alt { margin: 0; font-size: 15px; color: var(--muted); font-weight: 600; }
+.price-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--copy);
+  flex: 1;
+}
+.price-list li::before {
+  content: "✓ ";
+  color: var(--link);
+  font-weight: 800;
+}
+.price-note { margin: 0; font-size: 13px; }
+.price-card .btn { margin-top: 4px; align-self: flex-start; }
 .section-intro { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
 .section-intro h2, .login-blurb h2 { font-size: 36px; font-weight: 800; letter-spacing: -0.01em; }
 .section-intro p, .login-blurb p { font-size: 17px; line-height: 1.6; color: var(--copy); }
@@ -298,6 +410,19 @@ h1, h2, h3, p { margin: 0; }
 .legal-page p { color: var(--copy); line-height: 1.6; margin: 0 0 10px; }
 .legal-page .lede { font-size: 1.05rem; margin-bottom: 6px; }
 .legal-meta { margin-top: 24px; font-size: 13px; color: var(--muted); }
+.legal-list { margin: 0 0 12px 1.1rem; color: var(--copy); line-height: 1.6; }
+.legal-list li { margin-bottom: 6px; }
+.legal-callout {
+  margin: 12px 0 16px;
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: var(--surface-2, #eef5ea);
+  border: 1px solid var(--line, #d5e3d0);
+}
+.legal-callout p { margin-bottom: 8px; }
+.legal-callout p:last-child { margin-bottom: 0; }
+.legal-page a { color: var(--primary, #2e4435); font-weight: 600; }
+.legal-page.legal-embed { padding-top: 12px; padding-bottom: 28px; max-width: none; }
 
 /* Login */
 .login-screen { min-height: 100vh; display: flex; }

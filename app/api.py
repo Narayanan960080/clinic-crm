@@ -1,0 +1,312 @@
+"""JSON API for Clinic CRM mobile app."""
+
+from datetime import date, timedelta
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel, Field
+
+import app.admin_db as admin_db
+import app.clinic_db as clinic_db
+from app.api_auth import issue_api_token, verify_api_token
+from app.auth import AUTH_CLINIC
+from app.db import db_ping
+from app.mobile_app_config import get_mobile_app_config
+
+router = APIRouter(prefix="/api/v1", tags=["api"])
+
+
+class LoginIn(BaseModel):
+    username: str = ""
+    password: str = ""
+
+
+class SignupIn(BaseModel):
+    clinic_name: str = ""
+    clinic_phone: str = ""
+    clinic_address: str = ""
+    name: str = Field(description="Your full name")
+    username: str = ""
+    phone: str = Field(description="10-digit mobile for login")
+    password: str = ""
+    email: str = ""
+
+
+class BookAppointmentIn(BaseModel):
+    patient_name: str
+    date: str = Field(description="DD / MM / YYYY")
+    time: str = Field(description="e.g. 10:30 AM")
+    doctor: str = "Dr. Name"
+    reason: str = ""
+    payment: str = "pending"
+
+
+class UpdateProfileIn(BaseModel):
+    name: str = ""
+    email: str = ""
+    address: str = ""
+    pincode: str = ""
+    state: str = ""
+
+
+class CreatePatientIn(BaseModel):
+    full_name: str
+    dob: str = Field(description="DD / MM / YYYY")
+    phone: str
+    email: str = ""
+    address: str = ""
+    notes: str = ""
+
+
+def _bearer_token(authorization: str | None) -> str:
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise HTTPException(status_code=401, detail="Missing or invalid Authorization header.")
+    return authorization[7:].strip()
+
+
+def require_clinic_token(authorization: str | None = Header(default=None)) -> dict:
+    if not db_ping():
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+    payload = verify_api_token(_bearer_token(authorization))
+    if not payload or payload.get("auth") != AUTH_CLINIC:
+        raise HTTPException(status_code=401, detail="Invalid or expired token.")
+    clinic_id = int(payload.get("clinic_id") or 0)
+    if clinic_id <= 0:
+        raise HTTPException(status_code=401, detail="Clinic not set.")
+    return payload
+
+
+@router.get("/health")
+def api_health():
+    return {"ok": True, "db": db_ping()}
+
+
+@router.get("/app/config")
+def api_app_config():
+    """Public mobile app config (splash: maintenance + minimum version)."""
+    return get_mobile_app_config()
+
+
+@router.post("/auth/login")
+def api_login(body: LoginIn):
+    if not db_ping():
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+    username = body.username.strip()
+    password = body.password
+    if not username or not password:
+        raise HTTPException(status_code=400, detail="Enter mobile or username and password.")
+    user, block = admin_db.verify_clinic_login(username, password)
+    if block == "inactive_user":
+        raise HTTPException(status_code=403, detail="This account is inactive.")
+    if block == "inactive_clinic":
+        raise HTTPException(status_code=403, detail="This clinic is inactive.")
+    if not user:
+        ok, legacy_block = admin_db.legacy_clinic_login_ok(username, password)
+        if legacy_block:
+            raise HTTPException(status_code=403, detail="This clinic is inactive.")
+        if not ok:
+            raise HTTPException(status_code=401, detail="That mobile, username or password does not match.")
+        demo = admin_db.legacy_demo_clinic()
+        user = {
+            "id": 0,
+            "clinic_id": demo["id"],
+            "username": username,
+            "name": username,
+            "clinic_name": demo["name"],
+        }
+    token = issue_api_token(
+        {
+            "auth": AUTH_CLINIC,
+            "user_id": user["id"],
+            "clinic_id": user["clinic_id"],
+            "clinic_name": user["clinic_name"],
+            "username": user["username"],
+            "name": user["name"],
+        }
+    )
+    return {
+        "token": token,
+        "user": {
+            "username": user["username"],
+            "name": user["name"],
+            "clinic_id": user["clinic_id"],
+            "clinic_name": user["clinic_name"],
+        },
+    }
+
+
+def _login_response_for_user(user: dict) -> dict:
+    token = issue_api_token(
+        {
+            "auth": AUTH_CLINIC,
+            "user_id": user["id"],
+            "clinic_id": user["clinic_id"],
+            "clinic_name": user["clinic_name"],
+            "username": user["username"],
+            "name": user["name"],
+        }
+    )
+    return {
+        "token": token,
+        "user": {
+            "username": user["username"],
+            "name": user["name"],
+            "clinic_id": user["clinic_id"],
+            "clinic_name": user["clinic_name"],
+        },
+    }
+
+
+@router.post("/auth/signup")
+def api_signup(body: SignupIn):
+    if not db_ping():
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+    if not body.clinic_name.strip() or not body.name.strip():
+        raise HTTPException(status_code=400, detail="Enter clinic name and your name.")
+    if not body.username.strip() or not body.password:
+        raise HTTPException(status_code=400, detail="Choose a username and password.")
+    if not body.phone.strip():
+        raise HTTPException(status_code=400, detail="Enter your mobile number.")
+    try:
+        user = admin_db.signup_new_clinic(
+            body.clinic_name,
+            body.clinic_phone,
+            body.clinic_address,
+            body.name,
+            body.username,
+            body.phone,
+            body.password,
+            body.email,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return _login_response_for_user(user)
+
+
+@router.delete("/me/account")
+def api_delete_account(session: dict = Depends(require_clinic_token)):
+    user_id = int(session.get("user_id") or 0)
+    try:
+        admin_db.delete_clinic_user_account(user_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "message": "Your account was deleted and you have been signed out."}
+
+
+def _profile_payload(session: dict) -> dict:
+    user_id = int(session.get("user_id") or 0)
+    if user_id > 0:
+        profile = admin_db.get_clinic_user_profile(user_id)
+        if profile:
+            return profile
+    clinic_id = int(session.get("clinic_id") or 0)
+    clinic_name = session.get("clinic_name") or ""
+    return {
+        "username": session.get("username") or "",
+        "name": session.get("name") or "",
+        "email": "",
+        "phone": "",
+        "clinic_id": clinic_id,
+        "clinic_name": clinic_name,
+        "clinic_code": admin_db.make_clinic_code(clinic_id, clinic_name) if clinic_id else "",
+        "address": "",
+        "pincode": "",
+        "state": "",
+    }
+
+
+@router.get("/me")
+def api_me(session: dict = Depends(require_clinic_token)):
+    return _profile_payload(session)
+
+
+@router.patch("/me")
+def api_update_me(body: UpdateProfileIn, session: dict = Depends(require_clinic_token)):
+    user_id = int(session.get("user_id") or 0)
+    if user_id <= 0:
+        raise HTTPException(status_code=400, detail="This account cannot be edited from the app.")
+    try:
+        return admin_db.update_clinic_user_profile(
+            user_id,
+            body.name,
+            body.email,
+            body.address,
+            body.pincode,
+            body.state,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/dashboard/stats")
+def api_stats(session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    return clinic_db.patient_stats(clinic_id)
+
+
+@router.get("/patients")
+def api_patients(q: str = "", session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    return {"patients": clinic_db.list_patients(q, clinic_id)}
+
+
+@router.post("/patients")
+def api_create_patient(body: CreatePatientIn, session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    try:
+        pid = clinic_db.create_patient(
+            body.full_name,
+            body.dob,
+            body.phone,
+            clinic_id,
+            body.email,
+            body.address,
+            body.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": pid}
+
+
+@router.get("/appointments/today")
+def api_appointments_today(session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    return {"appointments": clinic_db.list_today_appointments(clinic_id)}
+
+
+@router.get("/appointments/week")
+def api_appointments_week(session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    return {"appointments": clinic_db.list_week_appointments(clinic_id)}
+
+
+@router.get("/appointments")
+def api_appointments_range(
+    from_date: str = "",
+    to_date: str = "",
+    session: dict = Depends(require_clinic_token),
+):
+    clinic_id = int(session["clinic_id"])
+    if from_date and to_date:
+        start = clinic_db.parse_display_date(from_date) or date.fromisoformat(from_date[:10])
+        end = clinic_db.parse_display_date(to_date) or date.fromisoformat(to_date[:10])
+    else:
+        start, end = clinic_db.current_week_bounds()
+    return {"appointments": clinic_db.list_appointments_range(start, end, clinic_id)}
+
+
+@router.post("/appointments")
+def api_book_appointment(body: BookAppointmentIn, session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    try:
+        appt_id = clinic_db.book_appointment(
+            body.patient_name,
+            body.date,
+            body.time,
+            body.doctor,
+            body.reason,
+            body.payment,
+            clinic_id,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": appt_id}

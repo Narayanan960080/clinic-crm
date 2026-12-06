@@ -5,7 +5,15 @@ from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, quote
 
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+except ImportError:
+    pass
+
 from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
 
 import app.admin_db as admin_db
 import app.clinic_db as clinic_db
@@ -23,6 +31,7 @@ from app.auth import (
     platform_admin_ok,
     session_secret,
 )
+from app.api import router as api_router
 from app.db import db_ping
 from app.db_schema import ensure_schema
 from app.validation import (
@@ -31,7 +40,14 @@ from app.validation import (
     validate_patient_fields,
     validate_username,
 )
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    RedirectResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -52,6 +68,14 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="Clinic CRM", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+app.include_router(api_router)
 
 CLINIC_APP_PATHS = ("/dashboard", "/patients", "/appointments", "/history", "/account", "/support")
 
@@ -72,6 +96,8 @@ def resolve_clinic_id(request: Request) -> int:
 @app.middleware("http")
 async def clinic_auth_middleware(request: Request, call_next):
     path = request.url.path
+    if path.startswith("/api/"):
+        return await call_next(request)
     if path.startswith("/static") or path in {"/", "/login", "/logout", "/privacy", "/terms"}:
         return await call_next(request)
     if path.startswith("/admin") or path in {"/robots.txt", "/sitemap.xml"}:
@@ -98,6 +124,7 @@ LOGIN_ERRORS = {
     "1": LOGIN_ERROR,
     "inactive_user": LOGIN_INACTIVE_USER,
     "inactive_clinic": LOGIN_INACTIVE_CLINIC,
+    "db": "Database is not reachable. Start Docker (docker compose up -d mysql) and restart the app.",
 }
 
 
@@ -198,6 +225,10 @@ async def login_submit(request: Request):
     login_block = None
     if db_ping():
         try:
+            ensure_schema()
+        except Exception:
+            pass
+        try:
             clinic_user, login_block = admin_db.verify_clinic_login(username, password)
         except Exception:
             clinic_user, login_block = None, None
@@ -231,6 +262,8 @@ async def login_submit(request: Request):
             else:
                 request.session[SESSION_CLINIC_NAME] = admin_db.DEFAULT_CLINIC_NAME
         return RedirectResponse("/dashboard", status_code=303)
+    if not platform_admin_ok(username, password) and password and not db_ping():
+        return RedirectResponse("/login?error=db", status_code=303)
     return RedirectResponse("/login?error=1", status_code=303)
 
 
@@ -841,13 +874,15 @@ def support(request: Request):
 
 
 @app.get("/privacy", response_class=HTMLResponse)
-def privacy(request: Request):
-    return render(request, "privacy.html")
+def privacy(request: Request, platform: str = ""):
+    app_embed = platform.strip().lower() == "app"
+    return render(request, "privacy.html", app_embed=app_embed)
 
 
 @app.get("/terms", response_class=HTMLResponse)
-def terms(request: Request):
-    return render(request, "terms.html")
+def terms(request: Request, platform: str = ""):
+    app_embed = platform.strip().lower() == "app"
+    return render(request, "terms.html", app_embed=app_embed)
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
@@ -887,6 +922,11 @@ def sitemap(request: Request):
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    api = request.url.path.startswith("/api/")
     if exc.status_code == 404:
+        if api:
+            return JSONResponse({"detail": "Not found."}, status_code=404)
         return render(request, "404.html", status_code=404)
+    if api:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     return HTMLResponse(str(exc.detail), status_code=exc.status_code)
