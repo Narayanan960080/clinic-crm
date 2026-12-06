@@ -236,6 +236,71 @@ def patient_stats(clinic_id: int = 0) -> dict:
     }
 
 
+def payment_summary(clinic_id: int = 0) -> dict:
+    """Appointment payment status for the mobile Payments tab (not bank settlement)."""
+    counts = {"paid": 0, "pending": 0, "unpaid": 0}
+    recent: list[dict] = []
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT a.payment_status, COUNT(*) AS c
+                FROM appointments a
+                JOIN patients p ON p.id = a.patient_id
+                WHERE p.clinic_id = %s
+                  AND a.status IN ('pending', 'confirmed', 'completed')
+                GROUP BY a.payment_status
+                """,
+                (clinic_id,),
+            )
+            for row in cur.fetchall():
+                key = (row["payment_status"] or "pending").strip().lower()
+                if key in counts:
+                    counts[key] = int(row["c"] or 0)
+            cur.execute(
+                """
+                SELECT a.id, a.start_time, a.reason, a.payment_status, a.status,
+                       p.full_name AS patient_name
+                FROM appointments a
+                JOIN patients p ON p.id = a.patient_id
+                WHERE p.clinic_id = %s
+                ORDER BY a.start_time DESC
+                LIMIT 50
+                """,
+                (clinic_id,),
+            )
+            for row in cur.fetchall():
+                pay_key = (row["payment_status"] or "pending").strip().lower()
+                pay_label, _ = PAYMENT_UI.get(pay_key, ("Pending", "pill-pending"))
+                status = row["status"] or "pending"
+                visit_status = "Confirmed"
+                if status == "cancelled":
+                    visit_status = "Cancelled"
+                elif status == "completed":
+                    visit_status = "Attended"
+                recent.append(
+                    {
+                        "id": row["id"],
+                        "patient": row["patient_name"],
+                        "date": format_display_date(row["start_time"]),
+                        "date_iso": row["start_time"].strftime("%Y-%m-%d"),
+                        "time": format_time(row["start_time"]),
+                        "reason": row["reason"] or "",
+                        "payment_status": pay_key,
+                        "payment": pay_label,
+                        "visit_status": visit_status,
+                    }
+                )
+    return {
+        "paid": counts["paid"],
+        "pending": counts["pending"],
+        "unpaid": counts["unpaid"],
+        "recent": recent,
+        "clinic_web_appointments_path": "/appointments",
+        "clinic_web_support_path": "/support",
+    }
+
+
 def create_patient(
     full_name: str,
     dob_text: str,
@@ -756,6 +821,111 @@ def set_appointment_status(appointment_id: int, action: str, clinic_id: int = 0)
                         AUTO_VISIT_FROM_APPT,
                     ),
                 )
+
+
+def add_visit_note_by_id(
+    patient_id: int,
+    clinic_id: int,
+    title: str,
+    date_text: str,
+    notes: str,
+) -> None:
+    when = parse_display_date(date_text)
+    if not when:
+        raise ValueError("Enter date as DD / MM / YYYY.")
+    visit_dt = datetime(when.year, when.month, when.day, 9, 0)
+    if clinic_id <= 0:
+        raise ValueError("Clinic not selected.")
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM patients WHERE id = %s AND clinic_id = %s LIMIT 1",
+                (patient_id, clinic_id),
+            )
+            if not cur.fetchone():
+                raise ValueError("Patient not found.")
+            cur.execute(
+                """
+                INSERT INTO visits (patient_id, doctor_id, visit_date, title, notes)
+                VALUES (%s, NULL, %s, %s, %s)
+                """,
+                (patient_id, visit_dt, title.strip(), notes.strip()),
+            )
+
+
+def add_prescription_by_id(
+    patient_id: int,
+    clinic_id: int,
+    date_text: str,
+    medication: str,
+    dosage: str,
+    instructions: str = "",
+) -> None:
+    when = parse_display_date(date_text)
+    if not when:
+        raise ValueError("Choose prescription date from the calendar.")
+    med = medication.strip()
+    dose = dosage.strip()
+    if len(med) < 2:
+        raise ValueError("Enter medication name.")
+    if len(dose) < 1:
+        raise ValueError("Enter dosage.")
+    if clinic_id <= 0:
+        raise ValueError("Clinic not selected.")
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM patients WHERE id = %s AND clinic_id = %s LIMIT 1",
+                (patient_id, clinic_id),
+            )
+            if not cur.fetchone():
+                raise ValueError("Patient not found.")
+            cur.execute(
+                """
+                INSERT INTO prescriptions (patient_id, prescribed_on, medication, dosage, instructions)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (patient_id, when, med, dose, instructions.strip() or None),
+            )
+
+
+def patient_detail_json(record: dict) -> dict:
+    """JSON-safe patient record for mobile API (drops non-serializable fields)."""
+    events = []
+    for item in record.get("history_events") or []:
+        events.append(
+            {
+                "kind": item.get("kind") or "",
+                "kind_label": item.get("kind_label") or "",
+                "when_label": item.get("when_label") or item.get("date") or "",
+                "title": item.get("title") or "",
+                "subtitle": item.get("subtitle") or "",
+                "notes": item.get("notes") or "",
+                "payment": item.get("payment") or "",
+            }
+        )
+    payload = {
+        "id": record.get("id") or 0,
+        "name": record.get("name") or "",
+        "phone": record.get("phone") or "",
+        "email": record.get("email") or "",
+        "dob": record.get("dob") or "",
+        "address": record.get("address") or "",
+        "notes": record.get("notes") or "",
+        "mrn": record.get("mrn") or "",
+        "doctor": record.get("doctor") or "",
+        "status": record.get("status") or "",
+        "initials": record.get("initials") or "",
+        "last_visit": record.get("last_visit") or "",
+        "payment": record.get("payment") or "",
+        "history_events": events,
+        "prescriptions": record.get("prescriptions") or [],
+        "documents": record.get("documents") or [],
+    }
+    nxt = record.get("next")
+    if nxt:
+        payload["next_appointment"] = nxt
+    return payload
 
 
 def add_visit_note(patient_name: str, title: str, date_text: str, notes: str, clinic_id: int = 0) -> None:

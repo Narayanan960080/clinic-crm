@@ -64,6 +64,19 @@ class CreatePatientIn(BaseModel):
     notes: str = ""
 
 
+class VisitNoteIn(BaseModel):
+    title: str
+    date: str = Field(description="DD / MM / YYYY")
+    notes: str
+
+
+class PrescriptionIn(BaseModel):
+    date: str = Field(description="DD / MM / YYYY")
+    medication: str
+    dosage: str
+    instructions: str = ""
+
+
 def _bearer_token(authorization: str | None) -> str:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise HTTPException(status_code=401, detail="Missing or invalid Authorization header.")
@@ -288,6 +301,12 @@ def api_stats(session: dict = Depends(require_clinic_token)):
     return clinic_db.patient_stats(clinic_id)
 
 
+@router.get("/payments/summary")
+def api_payment_summary(session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    return clinic_db.payment_summary(clinic_id)
+
+
 @router.get("/patients")
 def api_patients(q: str = "", session: dict = Depends(require_clinic_token)):
     clinic_id = int(session["clinic_id"])
@@ -310,6 +329,62 @@ def api_create_patient(body: CreatePatientIn, session: dict = Depends(require_cl
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"id": pid}
+
+
+@router.get("/patients/{patient_id}")
+def api_patient_detail(patient_id: int, session: dict = Depends(require_clinic_token)):
+    clinic_id = int(session["clinic_id"])
+    record = clinic_db.find_patient_by_id(patient_id, clinic_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    return clinic_db.patient_detail_json(record)
+
+
+@router.post("/patients/{patient_id}/visit-notes")
+def api_add_visit_note(
+    patient_id: int,
+    body: VisitNoteIn,
+    session: dict = Depends(require_clinic_token),
+):
+    clinic_id = int(session["clinic_id"])
+    try:
+        clinic_db.add_visit_note_by_id(
+            patient_id,
+            clinic_id,
+            body.title,
+            body.date,
+            body.notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record = clinic_db.find_patient_by_id(patient_id, clinic_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    return clinic_db.patient_detail_json(record)
+
+
+@router.post("/patients/{patient_id}/prescriptions")
+def api_add_prescription(
+    patient_id: int,
+    body: PrescriptionIn,
+    session: dict = Depends(require_clinic_token),
+):
+    clinic_id = int(session["clinic_id"])
+    try:
+        clinic_db.add_prescription_by_id(
+            patient_id,
+            clinic_id,
+            body.date,
+            body.medication,
+            body.dosage,
+            body.instructions,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    record = clinic_db.find_patient_by_id(patient_id, clinic_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="Patient not found.")
+    return clinic_db.patient_detail_json(record)
 
 
 @router.get("/appointments/today")
