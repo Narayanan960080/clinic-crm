@@ -53,22 +53,31 @@ curl -s http://127.0.0.1:8000/api/v1/health
 curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/privacy
 ```
 
-From your laptop: `http://35.223.234.20:8000/`
+From your laptop: `http://34.55.159.144:8000/`
 
 ## GitHub Actions (optional)
 
-Update repository secret **`GCP_HOST`** to `35.223.234.20`. Keep `GCP_USER=ubuntu` and `GCP_SSH_KEY` as the private key that works on this VM.
+Update repository secret **`GCP_HOST`** to **`34.55.159.144`** (current external IP).  
+Keep `GCP_USER=ubuntu` and **`GCP_SSH_KEY`** as the **private key whose public half is on the VM** for user `ubuntu`.
 
-## Manual updates
+If Actions shows `ssh: handshake failed` / `unable to authenticate`, regenerate or re-add the key on the VM (Metadata → SSH keys), then paste the matching private key into GitHub **Settings → Secrets → GCP_SSH_KEY**.
+
+## Manual updates (when GitHub Actions SSH fails)
+
+**GCP Console** → Compute Engine → **clinic-server** → **SSH** (browser), then:
 
 ```bash
-cd /opt/clinic-crm && ./scripts/deploy.sh
+cd /opt/clinic-crm && git fetch origin main && git reset --hard origin/main && docker compose build api && docker compose up -d
+curl -s -o /dev/null -w "%{http_code}\n" -X PUT http://127.0.0.1:8000/api/v1/me/push-token -H "Content-Type: application/json" -d '{}'
+# Expect 401/403 without Bearer token — not 404
 ```
+
+Or: `cd /opt/clinic-crm && ./scripts/deploy.sh`
 
 ## Mobile app
 
 Set **API base URL** to:
 
-`http://35.223.234.20:8000`
+`http://34.55.159.144:8000`
 
 (Privacy and terms open at `/privacy` and `/terms` on the same host.)
