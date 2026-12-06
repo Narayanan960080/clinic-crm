@@ -163,6 +163,33 @@ def migrate_clinic_profile_fields(cur) -> None:
     backfill_clinic_codes(cur)
 
 
+def migrate_push_tokens(cur) -> None:
+    cur.execute("SHOW TABLES LIKE 'clinic_users'")
+    if not cur.fetchone():
+        return
+    cur.execute("SHOW TABLES LIKE 'push_device_tokens'")
+    if cur.fetchone():
+        return
+    cur.execute(
+        """
+        CREATE TABLE push_device_tokens (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+          clinic_user_id INT UNSIGNED NOT NULL,
+          clinic_id INT UNSIGNED NOT NULL,
+          token VARCHAR(512) NOT NULL,
+          platform VARCHAR(16) NOT NULL DEFAULT 'android',
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          UNIQUE KEY uq_push_device_token (token(191)),
+          KEY idx_push_clinic (clinic_id),
+          KEY idx_push_user (clinic_user_id),
+          CONSTRAINT fk_push_user FOREIGN KEY (clinic_user_id) REFERENCES clinic_users (id)
+            ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """
+    )
+
+
 def migrate_active_flags(cur) -> None:
     cur.execute("SHOW TABLES LIKE 'clinics'")
     if not cur.fetchone():
@@ -188,6 +215,7 @@ def ensure_schema() -> None:
                 migrate_clinic_scope(cur)
                 migrate_active_flags(cur)
                 migrate_clinic_profile_fields(cur)
+                migrate_push_tokens(cur)
         from app.admin_db import ensure_builtin_clinic_users
 
         ensure_builtin_clinic_users()

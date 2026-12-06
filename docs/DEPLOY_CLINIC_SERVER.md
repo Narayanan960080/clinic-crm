@@ -4,9 +4,9 @@
 |--------|--------|
 | VM name | `clinic-server` |
 | Zone | `us-central1-a` |
-| External IP | **35.223.234.20** (may change on stop/start — use a static IP for production) |
+| External IP | **34.55.159.144** (changes when VM stops — reserve a static IP for production) |
 | Internal IP | 10.128.0.2 |
-| App URL | **http://35.223.234.20:8000** |
+| App URL | **http://34.55.159.144:8000** |
 
 Website (marketing, login, privacy, terms) and JSON API (`/api/v1/…`) are served by the same FastAPI app on port **8000**.
 

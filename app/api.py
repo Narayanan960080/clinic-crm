@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 import app.admin_db as admin_db
 import app.clinic_db as clinic_db
+import app.fcm_push as fcm_push
+import app.push_tokens as push_tokens
 from app.api_auth import issue_api_token, verify_api_token
 from app.auth import AUTH_CLINIC
 from app.db import db_ping
@@ -46,6 +48,11 @@ class UpdateProfileIn(BaseModel):
     address: str = ""
     pincode: str = ""
     state: str = ""
+
+
+class PushTokenIn(BaseModel):
+    token: str = ""
+    platform: str = "android"
 
 
 class CreatePatientIn(BaseModel):
@@ -237,6 +244,44 @@ def api_update_me(body: UpdateProfileIn, session: dict = Depends(require_clinic_
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@router.put("/me/push-token")
+def api_register_push_token(body: PushTokenIn, session: dict = Depends(require_clinic_token)):
+    user_id = int(session.get("user_id") or 0)
+    clinic_id = int(session.get("clinic_id") or 0)
+    if user_id <= 0:
+        raise HTTPException(status_code=400, detail="This account cannot register for push.")
+    try:
+        push_tokens.upsert_push_token(user_id, clinic_id, body.token, body.platform)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    stored = push_tokens.list_tokens_for_user(user_id)
+    return {"ok": True, "stored": True, "devices": len(stored)}
+
+
+@router.delete("/me/push-token")
+def api_delete_push_token(body: PushTokenIn, session: dict = Depends(require_clinic_token)):
+    user_id = int(session.get("user_id") or 0)
+    push_tokens.delete_push_token(user_id, body.token)
+    return {"ok": True}
+
+
+@router.get("/me/push-tokens")
+def api_list_push_tokens(session: dict = Depends(require_clinic_token)):
+    """List FCM tokens stored for the signed-in user (for debugging / settings)."""
+    user_id = int(session.get("user_id") or 0)
+    rows = push_tokens.list_tokens_for_user(user_id)
+    return {
+        "tokens": [
+            {
+                "platform": r["platform"],
+                "updated_at": r["updated_at"],
+                "token_suffix": (r["token"] or "")[-8:],
+            }
+            for r in rows
+        ]
+    }
+
+
 @router.get("/dashboard/stats")
 def api_stats(session: dict = Depends(require_clinic_token)):
     clinic_id = int(session["clinic_id"])
@@ -309,4 +354,10 @@ def api_book_appointment(body: BookAppointmentIn, session: dict = Depends(requir
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    fcm_push.notify_clinic(
+        clinic_id,
+        "New appointment",
+        f"{body.patient_name.strip()} · {body.date.strip()} {body.time.strip()}",
+        data={"type": "appointment", "id": str(appt_id)},
+    )
     return {"id": appt_id}

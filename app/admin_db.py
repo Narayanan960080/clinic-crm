@@ -601,6 +601,9 @@ def delete_clinic_user_account(user_id: int) -> None:
     """Deactivate a user, scrub personal fields, and deactivate the clinic if no active users remain."""
     if user_id <= 0:
         raise ValueError("This account cannot be deleted from the app.")
+    from app import push_tokens
+
+    push_tokens.delete_tokens_for_user(user_id)
     with db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
