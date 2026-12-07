@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import app.admin_db as admin_db
@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/v1", tags=["api"])
 class LoginIn(BaseModel):
     username: str = ""
     password: str = ""
+    device: dict | None = None
 
 
 class SignupIn(BaseModel):
@@ -31,6 +32,31 @@ class SignupIn(BaseModel):
     phone: str = Field(description="10-digit mobile for login")
     password: str = ""
     email: str = ""
+    device: dict | None = None
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = (request.headers.get("x-forwarded-for") or "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    if request.client and request.client.host:
+        return request.client.host[:64]
+    return ""
+
+
+def _audit_login(request: Request, user: dict, event: str, device: dict | None) -> None:
+    """Persists device_json including optional nested `utm` from the mobile app."""
+    try:
+        clinic_db.record_auth_audit(
+            clinic_user_id=int(user.get("id") or 0),
+            clinic_id=int(user.get("clinic_id") or 0),
+            event=event,
+            ip_address=_client_ip(request),
+            user_agent=(request.headers.get("user-agent") or "")[:500],
+            device=device or {},
+        )
+    except Exception:
+        pass
 
 
 class BookAppointmentIn(BaseModel):
@@ -44,6 +70,9 @@ class BookAppointmentIn(BaseModel):
 
 class UpdateAppointmentIn(BaseModel):
     attended: bool | None = None
+    status: str | None = Field(
+        default=None, description="confirmed, cancelled, or completed (attended)"
+    )
     payment_status: str | None = Field(default=None, description="paid, pending, or unpaid")
     amount: float | None = None
     payment_notes: str | None = None
@@ -60,6 +89,11 @@ class UpdateProfileIn(BaseModel):
 class PushTokenIn(BaseModel):
     token: str = ""
     platform: str = "android"
+
+
+class DeleteAccountIn(BaseModel):
+    phone: str = Field(description="Registered mobile (10 digits) or username")
+    password: str = ""
 
 
 class CreatePatientIn(BaseModel):
@@ -114,7 +148,7 @@ def api_app_config():
 
 
 @router.post("/auth/login")
-def api_login(body: LoginIn):
+def api_login(body: LoginIn, request: Request):
     if not db_ping():
         raise HTTPException(status_code=503, detail="Database unavailable.")
     username = body.username.strip()
@@ -140,25 +174,8 @@ def api_login(body: LoginIn):
             "name": username,
             "clinic_name": demo["name"],
         }
-    token = issue_api_token(
-        {
-            "auth": AUTH_CLINIC,
-            "user_id": user["id"],
-            "clinic_id": user["clinic_id"],
-            "clinic_name": user["clinic_name"],
-            "username": user["username"],
-            "name": user["name"],
-        }
-    )
-    return {
-        "token": token,
-        "user": {
-            "username": user["username"],
-            "name": user["name"],
-            "clinic_id": user["clinic_id"],
-            "clinic_name": user["clinic_name"],
-        },
-    }
+    _audit_login(request, user, "login", body.device)
+    return _login_response_for_user(user)
 
 
 def _login_response_for_user(user: dict) -> dict:
@@ -184,7 +201,7 @@ def _login_response_for_user(user: dict) -> dict:
 
 
 @router.post("/auth/signup")
-def api_signup(body: SignupIn):
+def api_signup(body: SignupIn, request: Request):
     if not db_ping():
         raise HTTPException(status_code=503, detail="Database unavailable.")
     if not body.clinic_name.strip() or not body.name.strip():
@@ -206,17 +223,45 @@ def api_signup(body: SignupIn):
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _audit_login(request, user, "signup", body.device)
     return _login_response_for_user(user)
 
 
 @router.delete("/me/account")
-def api_delete_account(session: dict = Depends(require_clinic_token)):
+def api_delete_account(body: DeleteAccountIn, session: dict = Depends(require_clinic_token)):
     user_id = int(session.get("user_id") or 0)
+    login_id = body.phone.strip()
+    if not login_id or not body.password:
+        raise HTTPException(status_code=400, detail="Enter your mobile and password.")
+    if not admin_db.credentials_match_user(user_id, login_id, body.password):
+        raise HTTPException(status_code=401, detail="Mobile or password does not match.")
     try:
         admin_db.delete_clinic_user_account(user_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True, "message": "Your account was deleted and you have been signed out."}
+
+
+@router.post("/auth/delete-account")
+def api_delete_account_public(body: DeleteAccountIn, request: Request):
+    """Public account deletion (web /delete-account). Requires registered mobile or username + password."""
+    if not db_ping():
+        raise HTTPException(status_code=503, detail="Database unavailable.")
+    login_id = body.phone.strip()
+    if not login_id or not body.password:
+        raise HTTPException(status_code=400, detail="Enter your mobile and password.")
+    user, block = admin_db.verify_clinic_login(login_id, body.password)
+    if block == "inactive_user":
+        raise HTTPException(status_code=403, detail="This account is inactive.")
+    if block == "inactive_clinic":
+        raise HTTPException(status_code=403, detail="This clinic is inactive.")
+    if not user or int(user.get("id") or 0) <= 0:
+        raise HTTPException(status_code=401, detail="Mobile or password does not match.")
+    try:
+        admin_db.delete_clinic_user_account(int(user["id"]))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "message": "Your account was deleted."}
 
 
 def _profile_payload(session: dict) -> dict:
@@ -457,6 +502,7 @@ def api_update_appointment(
             appointment_id,
             clinic_id,
             attended=body.attended,
+            status=body.status,
             payment_status=body.payment_status,
             amount=body.amount,
             payment_notes=body.payment_notes,

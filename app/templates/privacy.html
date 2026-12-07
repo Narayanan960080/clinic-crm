@@ -23,7 +23,7 @@
 <main id="main" class="wrap legal-page{% if app_embed|default(false) %} legal-embed{% endif %}">
   <h1>Privacy policy</h1>
   <p class="lede">This policy describes how <strong>Clinic SaaS CRM</strong> (the mobile app) and <strong>Clinic CRM</strong> (the website and API) collect, use, store and delete information.</p>
-  <p class="legal-meta">Effective date: 6 December 2026 · Last updated: 6 December 2026</p>
+  <p class="legal-meta">Effective date: 6 December 2026 · Last updated: 7 December 2026</p>
 
   <h2>Who we are</h2>
   <p>Clinic CRM is operated by <strong>Quantamloop Innovation Private Limited</strong> (“we”, “us”, “our”).</p>
@@ -47,12 +47,14 @@
   <ul class="legal-list">
     <li>Patient names, contact details, appointments, notes and related clinic records needed to run your practice</li>
   </ul>
-  <p><strong>Technical data</strong></p>
+  <p><strong>Technical and security data</strong></p>
   <ul class="legal-list">
-    <li>API session token stored locally on your device after login (via the app’s secure storage) so you stay signed in</li>
-    <li>Server logs (such as IP address, request time and error logs) for security and reliability</li>
+    <li>API session token stored locally in your device’s <strong>secure storage</strong> (Android EncryptedSharedPreferences / iOS Keychain) after login so you stay signed in</li>
+    <li>On successful login or signup, our servers may record: <strong>IP address</strong>, browser/app user-agent, app version, device model, operating system version, language/locale, timezone, an app-generated device identifier (such as install id), and optional <strong>campaign attribution</strong> (for example UTM source/medium/campaign from Play install referrer or app install links) for <strong>fraud prevention, security and support</strong></li>
+    <li>Server error and access logs (request time, API path) for reliability</li>
+    <li>Firebase Cloud Messaging token if you allow notifications (to deliver appointment alerts)</li>
   </ul>
-  <p>We do <strong>not</strong> sell your data or patient lists. We do not use in-app advertising SDKs in Clinic SaaS CRM.</p>
+  <p>We do <strong>not</strong> collect SIM card details, IMEI, your contact list, or precise location through the Clinic SaaS CRM app. We do not request phone-state or SMS permissions on Android. We do <strong>not</strong> sell your data or patient lists. We do not use in-app advertising SDKs in Clinic SaaS CRM.</p>
 
   <h2>How we use information</h2>
   <ul class="legal-list">
@@ -80,7 +82,7 @@
   <h2>Delete your data (account deletion)</h2>
   <div class="legal-callout">
     <p><strong>You can delete your account and personal login data in the Clinic SaaS CRM app: open Settings → Delete account.</strong> This deactivates your login and removes your personal details (such as name, username, email and phone) from our systems. Clinic records entered by your team may remain for other active users at your clinic until your clinic administrator removes them or the clinic is fully deactivated.</p>
-    <p>You can also email <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a> or call <a href="tel:+917019191057">+91 7019191057</a> for help with access or deletion requests.</p>
+    <p>Full instructions are on our <a href="/delete-account">Delete account</a> page. You can also email <a href="mailto:quantamloop.tech@gmail.com">quantamloop.tech@gmail.com</a> or call <a href="tel:+917019191057">+91 7019191057</a> for help with access or deletion requests.</p>
   </div>
 
   <h2>Your rights and choices</h2>
@@ -112,6 +114,7 @@
     <nav class="site-footer-links" aria-label="Legal">
       <a href="/privacy" aria-current="page">Privacy policy</a>
       <a href="/terms">Terms and conditions</a>
+      <a href="/delete-account">Delete account</a>
     </nav>
   </div>
 </footer>

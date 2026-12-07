@@ -10,6 +10,15 @@ LEGACY_DEMO_USERNAMES = frozenset({"lakhmi", "dr.name@clinic.com"})
 # Seeded on startup if missing (shown in admin “Clinic users”).
 BUILTIN_CLINIC_USERS = (
     {"username": "lakshmi", "name": "Lakshmi", "password": "123456", "phone": "9845010000"},
+    # Google Play review login — also accept username `999999999` (9 digits).
+    {
+        "username": "999999999",
+        "name": "Play Store Reviewer",
+        "password": "123456",
+        "phone": "9999999999",
+        "clinic_name": "Play Store Demo Clinic",
+        "sync_credentials": True,
+    },
 )
 
 
@@ -147,20 +156,31 @@ def legacy_demo_clinic() -> dict:
 
 
 def ensure_builtin_clinic_users() -> None:
-    clinic = ensure_clinic_named(DEFAULT_CLINIC_NAME)
-    clinic_id = clinic["id"]
     with db_conn() as conn:
         with conn.cursor() as cur:
             for spec in BUILTIN_CLINIC_USERS:
+                clinic_name = (spec.get("clinic_name") or DEFAULT_CLINIC_NAME).strip()
+                clinic = ensure_clinic_named(clinic_name)
+                clinic_id = clinic["id"]
                 username = spec["username"].strip()
                 demo_phone = (spec.get("phone") or "").strip()
+                password_digest = hash_password(spec["password"])
                 cur.execute(
                     "SELECT id, phone FROM clinic_users WHERE username = %s LIMIT 1",
                     (username,),
                 )
                 existing = cur.fetchone()
                 if existing:
-                    if demo_phone and not (existing.get("phone") or "").strip():
+                    if spec.get("sync_credentials"):
+                        cur.execute(
+                            """
+                            UPDATE clinic_users
+                            SET password_hash = %s, phone = %s, name = %s, is_active = 1
+                            WHERE id = %s
+                            """,
+                            (password_digest, demo_phone, spec["name"].strip(), existing["id"]),
+                        )
+                    elif demo_phone and not (existing.get("phone") or "").strip():
                         cur.execute(
                             "UPDATE clinic_users SET phone = %s WHERE id = %s",
                             (demo_phone, existing["id"]),
@@ -176,7 +196,7 @@ def ensure_builtin_clinic_users() -> None:
                         spec["name"].strip(),
                         username,
                         demo_phone,
-                        hash_password(spec["password"]),
+                        password_digest,
                     ),
                 )
 
@@ -503,6 +523,16 @@ def verify_clinic_login(username: str, password: str) -> tuple[dict | None, str 
                         return None, blocked
                     return _clinic_user_session(row), None
     return None, None
+
+
+def credentials_match_user(user_id: int, login_id: str, password: str) -> bool:
+    """True when login_id + password match the given clinic user (mobile or username)."""
+    if user_id <= 0:
+        return False
+    user, block = verify_clinic_login(login_id, password)
+    if block or not user:
+        return False
+    return int(user["id"]) == int(user_id)
 
 
 def legacy_clinic_login_ok(username: str, password: str) -> tuple[bool, str | None]:

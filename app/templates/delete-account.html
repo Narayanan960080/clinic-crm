@@ -1,0 +1,147 @@
+{% extends "base_public.html" %}
+{% block title %}Delete account · Clinic CRM{% endblock %}
+{% block meta %}
+<meta name="description" content="How to delete your Clinic SaaS CRM account and personal data. In-app deletion and support contact for Quantamloop Innovation.">
+<link rel="canonical" href="{{ base_url }}/delete-account">
+<meta name="robots" content="index, follow">
+{% endblock %}
+{% block body %}
+{% if not app_embed|default(false) %}
+<header class="site-header">
+  <div class="site-header-inner">
+    <a class="brand" href="/">
+      {% with size=36 %}{% include "partials/mark.html" %}{% endwith %}
+      <span class="brand-text"><strong>Clinic CRM</strong><span>by Quantamloop Innovation</span></span>
+    </a>
+    <nav class="site-nav site-nav-inline" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/privacy">Privacy</a>
+      <a class="btn" href="/login">Login</a>
+    </nav>
+  </div>
+</header>
+{% endif %}
+<main id="main" class="wrap legal-page{% if app_embed|default(false) %} legal-embed{% endif %}">
+  <h1>Delete your account</h1>
+  <p class="lede">This page explains how clinic staff and administrators can delete their <strong>Clinic SaaS CRM</strong> login and remove personal profile data from our servers.</p>
+  <p class="legal-meta">Last updated: 7 December 2026</p>
+
+  <div class="legal-callout">
+    <p><strong>Recommended — delete in the app</strong></p>
+    <ol class="legal-list">
+      <li>Install and open <strong>Clinic SaaS CRM</strong> on Android and sign in.</li>
+      <li>Go to <strong>Profile</strong> (bottom navigation).</li>
+      <li>Scroll to <strong>Settings</strong> and tap <strong>Delete account</strong>.</li>
+      <li>Tap <strong>Delete account</strong> and enter your <strong>mobile (or username)</strong> and <strong>password</strong> to confirm.</li>
+      <li>You will be signed out immediately after deletion succeeds.</li>
+    </ol>
+  </div>
+
+  <h2>Delete on the web</h2>
+  <p>Enter the same mobile (10 digits) or username and password you use in the app.</p>
+  <form class="card" id="delete-account-form" style="margin-top: 1rem; max-width: 26rem;" novalidate>
+    <p class="banner error" id="delete-account-error" hidden role="alert"></p>
+    <p class="banner" id="delete-account-ok" hidden role="status">Your account was deleted. You can close this page.</p>
+    <div class="field">
+      <label for="delete-phone">Mobile or username</label>
+      <input id="delete-phone" name="phone" type="text" inputmode="numeric" autocomplete="username" required placeholder="10-digit mobile or username">
+    </div>
+    <div class="field" style="margin-top: 16px;">
+      <label for="delete-password">Password</label>
+      <input id="delete-password" name="password" type="password" autocomplete="current-password" required minlength="6" placeholder="Your account password">
+    </div>
+    <div class="form-actions" style="margin-top: 20px;">
+      <button class="btn" type="submit" id="delete-account-submit">Delete my account</button>
+    </div>
+  </form>
+
+  <h2>What happens when you delete</h2>
+  <ul class="legal-list">
+    <li>Your login is <strong>deactivated</strong>; you cannot sign in again with the same credentials.</li>
+    <li>Personal fields on your user profile (such as name, username, email and mobile number) are <strong>removed or anonymised</strong> on our servers.</li>
+    <li>Push notification tokens for your device are removed.</li>
+    <li><strong>Clinic operational data</strong> (patients, appointments, notes) that your team entered may remain for other active users at your clinic until a clinic administrator removes them or the clinic is fully deactivated.</li>
+  </ul>
+
+  <h2>Cannot access the app?</h2>
+  <p>Email us from the address linked to your account (if any) or include your registered mobile number and clinic name. We will verify ownership and process deletion or guide you through the in-app flow.</p>
+  <ul class="legal-list">
+    <li>Email: <a href="mailto:quantamloop.tech@gmail.com?subject=Clinic%20CRM%20account%20deletion">quantamloop.tech@gmail.com</a></li>
+    <li>Phone: <a href="tel:+917019191057">+91 7019191057</a></li>
+  </ul>
+  <p>We aim to respond to verified deletion requests within a reasonable time as described in our <a href="/privacy">Privacy policy</a>.</p>
+
+  <h2>Google Play</h2>
+  <p>Clinic SaaS CRM lists this URL for account deletion in Google Play. You may delete your account yourself in the app as described above; this page is the public reference for reviewers and users.</p>
+
+  <h2>Developer</h2>
+  <p><strong>Quantamloop Innovation Private Limited</strong><br>
+  Clinic CRM / Clinic SaaS CRM</p>
+</main>
+{% if not app_embed|default(false) %}
+<footer class="site-footer">
+  <div class="wrap site-footer-inner">
+    <div class="site-footer-brand">
+      <strong>Clinic CRM</strong>
+      <span>A product of Quantamloop Innovation Private Limited</span>
+    </div>
+    <nav class="site-footer-links" aria-label="Legal">
+      <a href="/privacy">Privacy policy</a>
+      <a href="/terms">Terms and conditions</a>
+      <a href="/delete-account" aria-current="page">Delete account</a>
+    </nav>
+  </div>
+</footer>
+{% endif %}
+{% if not app_embed|default(false) %}
+<script>
+(function () {
+  var form = document.getElementById("delete-account-form");
+  if (!form) return;
+  var errEl = document.getElementById("delete-account-error");
+  var okEl = document.getElementById("delete-account-ok");
+  var submitBtn = document.getElementById("delete-account-submit");
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    errEl.hidden = true;
+    okEl.hidden = true;
+    var phone = (document.getElementById("delete-phone").value || "").trim();
+    var password = document.getElementById("delete-password").value || "";
+    if (!phone || password.length < 6) {
+      errEl.textContent = "Enter your mobile or username and password (at least 6 characters).";
+      errEl.hidden = false;
+      return;
+    }
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Deleting…";
+    fetch("/api/v1/auth/delete-account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone: phone, password: password }),
+    })
+      .then(function (res) {
+        return res.json().then(function (data) {
+          if (!res.ok) {
+            var d = data.detail;
+            var msg = Array.isArray(d) ? (d[0] && d[0].msg) || "Could not delete account." : (d || "Could not delete account.");
+            throw new Error(typeof msg === "string" ? msg : "Could not delete account.");
+          }
+          return data;
+        });
+      })
+      .then(function () {
+        form.querySelectorAll("input").forEach(function (el) { el.disabled = true; });
+        okEl.hidden = false;
+        submitBtn.hidden = true;
+      })
+      .catch(function (err) {
+        errEl.textContent = err.message || "Could not delete account.";
+        errEl.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Delete my account";
+      });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

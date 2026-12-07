@@ -4,11 +4,31 @@
 |--------|--------|
 | VM name | `clinic-server` |
 | Zone | `us-central1-a` |
-| External IP | **34.55.159.144** (changes when VM stops — reserve a static IP for production) |
+| External IP | **34.55.159.144** — **static** (`clinic-server-ip`, region `us-central1`) |
 | Internal IP | 10.128.0.2 |
 | App URL | **http://34.55.159.144:8000** |
 
 Website (marketing, login, privacy, terms) and JSON API (`/api/v1/…`) are served by the same FastAPI app on port **8000**.
+
+### Static external IP (done)
+
+| Resource | Value |
+|----------|--------|
+| Address name | `clinic-server-ip` |
+| Region | `us-central1` |
+| IP | `34.55.159.144` |
+| Status | `IN_USE` by `clinic-server` |
+
+Promoted the live ephemeral IP to static (no app URL change):
+
+```bash
+gcloud config set project clinic-saas-516807
+gcloud compute addresses create clinic-server-ip \
+  --addresses=34.55.159.144 \
+  --region=us-central1
+```
+
+List / verify: `gcloud compute addresses describe clinic-server-ip --region=us-central1`
 
 ## Night pause (save cost)
 
@@ -19,7 +39,7 @@ Attached policy **`clinic-night-pause`** on `clinic-server`:
 | **Stop** | **11:00 PM** daily |
 | **Start** | **8:00 AM** daily |
 
-Timezone: `Asia/Kolkata`. Outside that window the site/API are offline. **External IP may change** after each start unless you use a [static IP](https://cloud.google.com/compute/docs/ip-addresses/reserve-static-external-ip-address).
+Timezone: `Asia/Kolkata`. Outside that window the site/API are offline. External IP is **reserved static** (`gcloud compute addresses describe clinic-server-ip --region=us-central1`) and stays **34.55.159.144** across stop/start.
 
 To remove or change times:
 
@@ -80,4 +100,4 @@ Set **API base URL** to:
 
 `http://34.55.159.144:8000`
 
-(Privacy and terms open at `/privacy` and `/terms` on the same host.)
+(Privacy, terms and account deletion: `/privacy`, `/terms`, `/delete-account` on the same host.)

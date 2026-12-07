@@ -1,3 +1,4 @@
+import json
 import re
 from datetime import date, datetime, timedelta
 
@@ -198,7 +199,85 @@ def list_patients(q: str = "", clinic_id: int = 0) -> list[dict]:
             return [row_to_patient(r, cur) for r in rows]
 
 
+def record_auth_audit(
+    *,
+    clinic_user_id: int,
+    clinic_id: int,
+    event: str,
+    ip_address: str,
+    user_agent: str,
+    device: dict | None,
+) -> None:
+    payload = json.dumps(device or {}, ensure_ascii=False)[:12000]
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO clinic_auth_audit
+                  (clinic_user_id, clinic_id, event_type, ip_address, user_agent, device_json)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    clinic_user_id,
+                    clinic_id,
+                    event[:32],
+                    (ip_address or "")[:64],
+                    (user_agent or "")[:500],
+                    payload,
+                ),
+            )
+
+
+def _revenue_last_7_days(clinic_id: int) -> tuple[list[dict], float]:
+    """Sum of paid appointment amounts per calendar day (last 7 days incl. today)."""
+    today = date.today()
+    days_meta = []
+    for offset in range(6, -1, -1):
+        d = today - timedelta(days=offset)
+        days_meta.append(
+            {
+                "date": d,
+                "date_iso": d.isoformat(),
+                "label": d.strftime("%a"),
+            }
+        )
+    amounts_by_date: dict[str, float] = {m["date_iso"]: 0.0 for m in days_meta}
+    start = days_meta[0]["date"]
+    end = days_meta[-1]["date"]
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT DATE(a.start_time) AS d, COALESCE(SUM(a.amount), 0) AS total
+                FROM appointments a
+                JOIN patients p ON p.id = a.patient_id
+                WHERE p.clinic_id = %s
+                  AND a.payment_status = 'paid'
+                  AND DATE(a.start_time) BETWEEN %s AND %s
+                GROUP BY DATE(a.start_time)
+                """,
+                (clinic_id, start, end),
+            )
+            for row in cur.fetchall():
+                key = row["d"].isoformat() if hasattr(row["d"], "isoformat") else str(row["d"])
+                amounts_by_date[key] = float(row["total"] or 0)
+    week = []
+    total = 0.0
+    for meta in days_meta:
+        amt = round(amounts_by_date.get(meta["date_iso"], 0.0), 2)
+        total += amt
+        week.append(
+            {
+                "label": meta["label"],
+                "date_iso": meta["date_iso"],
+                "amount": amt,
+            }
+        )
+    return week, round(total, 2)
+
+
 def patient_stats(clinic_id: int = 0) -> dict:
+    revenue_week, revenue_week_total = _revenue_last_7_days(clinic_id)
     with db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT COUNT(*) AS c FROM patients WHERE clinic_id = %s", (clinic_id,))
@@ -233,6 +312,8 @@ def patient_stats(clinic_id: int = 0) -> dict:
         "new_week": new_week,
         "today_appointments": today_appts,
         "follow_ups": follow_ups,
+        "revenue_week": revenue_week,
+        "revenue_week_total": revenue_week_total,
     }
 
 
@@ -844,6 +925,7 @@ def update_appointment_clinic(
     clinic_id: int = 0,
     *,
     attended: bool | None = None,
+    status: str | None = None,
     payment_status: str | None = None,
     amount: float | None = None,
     payment_notes: str | None = None,
@@ -860,6 +942,28 @@ def update_appointment_clinic(
                     "UPDATE appointments SET status = 'confirmed' WHERE id = %s",
                     (appointment_id,),
                 )
+    if status is not None:
+        key = status.strip().lower()
+        if key == "cancelled":
+            set_appointment_status(appointment_id, "cancel", clinic_id)
+        elif key == "confirmed":
+            with db_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        """
+                        UPDATE appointments a
+                        JOIN patients p ON p.id = a.patient_id
+                        SET a.status = 'confirmed'
+                        WHERE a.id = %s AND p.clinic_id = %s
+                        """,
+                        (appointment_id, clinic_id),
+                    )
+                    if cur.rowcount == 0:
+                        raise ValueError("Appointment not found.")
+        elif key in ("completed", "attended"):
+            set_appointment_status(appointment_id, "attended", clinic_id)
+        else:
+            raise ValueError("Status must be confirmed, cancelled, or completed.")
     updates: list[str] = []
     params: list = []
     if payment_status is not None:

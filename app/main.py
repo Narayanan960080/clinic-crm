@@ -98,7 +98,15 @@ async def clinic_auth_middleware(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/"):
         return await call_next(request)
-    if path.startswith("/static") or path in {"/", "/login", "/logout", "/privacy", "/terms"}:
+    if path.startswith("/static") or path in {
+        "/",
+        "/login",
+        "/logout",
+        "/privacy",
+        "/terms",
+        "/delete-account",
+        "/app/open",
+    }:
         return await call_next(request)
     if path.startswith("/admin") or path in {"/robots.txt", "/sitemap.xml"}:
         return await call_next(request)
@@ -873,6 +881,15 @@ def support(request: Request):
     return render(request, "support.html", active="support")
 
 
+@app.get("/app/open")
+def app_open_install(request: Request):
+    """Campaign / UTM links for mobile install (also matched by Android App Link intent)."""
+    play = "https://play.google.com/store/apps/details?id=com.quantamloop.clinic_crm_app"
+    if request.url.query:
+        return RedirectResponse(f"{play}&{request.url.query}", status_code=302)
+    return RedirectResponse(play, status_code=302)
+
+
 @app.get("/privacy", response_class=HTMLResponse)
 def privacy(request: Request, platform: str = ""):
     app_embed = platform.strip().lower() == "app"
@@ -883,6 +900,12 @@ def privacy(request: Request, platform: str = ""):
 def terms(request: Request, platform: str = ""):
     app_embed = platform.strip().lower() == "app"
     return render(request, "terms.html", app_embed=app_embed)
+
+
+@app.get("/delete-account", response_class=HTMLResponse)
+def delete_account_page(request: Request, platform: str = ""):
+    app_embed = platform.strip().lower() == "app"
+    return render(request, "delete-account.html", app_embed=app_embed)
 
 
 @app.get("/robots.txt", response_class=PlainTextResponse)
@@ -915,6 +938,7 @@ def sitemap(request: Request):
         f"  <url><loc>{base}/</loc></url>\n"
         f"  <url><loc>{base}/privacy</loc></url>\n"
         f"  <url><loc>{base}/terms</loc></url>\n"
+        f"  <url><loc>{base}/delete-account</loc></url>\n"
         "</urlset>\n"
     )
     return Response(xml, media_type="application/xml")

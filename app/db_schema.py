@@ -163,6 +163,30 @@ def migrate_clinic_profile_fields(cur) -> None:
     backfill_clinic_codes(cur)
 
 
+def migrate_auth_audit(cur) -> None:
+    cur.execute("SHOW TABLES LIKE 'clinic_auth_audit'")
+    if cur.fetchone():
+        return
+    cur.execute(
+        """
+        CREATE TABLE clinic_auth_audit (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+          clinic_user_id INT UNSIGNED NOT NULL DEFAULT 0,
+          clinic_id INT UNSIGNED NOT NULL DEFAULT 0,
+          event_type VARCHAR(32) NOT NULL,
+          ip_address VARCHAR(64) NULL,
+          user_agent VARCHAR(500) NULL,
+          device_json JSON NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (id),
+          KEY idx_auth_audit_user (clinic_user_id),
+          KEY idx_auth_audit_clinic (clinic_id),
+          KEY idx_auth_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+        """
+    )
+
+
 def migrate_push_tokens(cur) -> None:
     cur.execute("SHOW TABLES LIKE 'clinic_users'")
     if not cur.fetchone():
@@ -231,6 +255,7 @@ def ensure_schema() -> None:
                 migrate_clinic_profile_fields(cur)
                 migrate_appointment_billing(cur)
                 migrate_push_tokens(cur)
+                migrate_auth_audit(cur)
         from app.admin_db import ensure_builtin_clinic_users
 
         ensure_builtin_clinic_users()
