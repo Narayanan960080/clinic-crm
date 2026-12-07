@@ -42,6 +42,13 @@ class BookAppointmentIn(BaseModel):
     payment: str = "pending"
 
 
+class UpdateAppointmentIn(BaseModel):
+    attended: bool | None = None
+    payment_status: str | None = Field(default=None, description="paid, pending, or unpaid")
+    amount: float | None = None
+    payment_notes: str | None = None
+
+
 class UpdateProfileIn(BaseModel):
     name: str = ""
     email: str = ""
@@ -436,3 +443,24 @@ def api_book_appointment(body: BookAppointmentIn, session: dict = Depends(requir
         data={"type": "appointment", "id": str(appt_id)},
     )
     return {"id": appt_id}
+
+
+@router.patch("/appointments/{appointment_id}")
+def api_update_appointment(
+    appointment_id: int,
+    body: UpdateAppointmentIn,
+    session: dict = Depends(require_clinic_token),
+):
+    clinic_id = int(session["clinic_id"])
+    try:
+        item = clinic_db.update_appointment_clinic(
+            appointment_id,
+            clinic_id,
+            attended=body.attended,
+            payment_status=body.payment_status,
+            amount=body.amount,
+            payment_notes=body.payment_notes,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"appointment": item}

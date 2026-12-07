@@ -190,6 +190,20 @@ def migrate_push_tokens(cur) -> None:
     )
 
 
+def migrate_appointment_billing(cur) -> None:
+    cur.execute("SHOW TABLES LIKE 'appointments'")
+    if not cur.fetchone():
+        return
+    if not _column_exists(cur, "appointments", "amount"):
+        cur.execute(
+            "ALTER TABLE appointments ADD COLUMN amount DECIMAL(12,2) NULL DEFAULT NULL AFTER payment_status"
+        )
+    if not _column_exists(cur, "appointments", "payment_notes"):
+        cur.execute(
+            "ALTER TABLE appointments ADD COLUMN payment_notes VARCHAR(500) NULL DEFAULT NULL AFTER amount"
+        )
+
+
 def migrate_active_flags(cur) -> None:
     cur.execute("SHOW TABLES LIKE 'clinics'")
     if not cur.fetchone():
@@ -215,6 +229,7 @@ def ensure_schema() -> None:
                 migrate_clinic_scope(cur)
                 migrate_active_flags(cur)
                 migrate_clinic_profile_fields(cur)
+                migrate_appointment_billing(cur)
                 migrate_push_tokens(cur)
         from app.admin_db import ensure_builtin_clinic_users
 

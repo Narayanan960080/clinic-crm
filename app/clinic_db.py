@@ -240,6 +240,7 @@ def payment_summary(clinic_id: int = 0) -> dict:
     """Appointment payment status for the mobile Payments tab (not bank settlement)."""
     counts = {"paid": 0, "pending": 0, "unpaid": 0}
     recent: list[dict] = []
+    total_collected = 0.0
     with db_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -259,8 +260,18 @@ def payment_summary(clinic_id: int = 0) -> dict:
                     counts[key] = int(row["c"] or 0)
             cur.execute(
                 """
+                SELECT COALESCE(SUM(a.amount), 0) AS total
+                FROM appointments a
+                JOIN patients p ON p.id = a.patient_id
+                WHERE p.clinic_id = %s AND a.payment_status = 'paid'
+                """,
+                (clinic_id,),
+            )
+            total_collected = float((cur.fetchone() or {}).get("total") or 0)
+            cur.execute(
+                """
                 SELECT a.id, a.start_time, a.reason, a.payment_status, a.status,
-                       p.full_name AS patient_name
+                       a.amount, a.payment_notes, p.full_name AS patient_name
                 FROM appointments a
                 JOIN patients p ON p.id = a.patient_id
                 WHERE p.clinic_id = %s
@@ -278,6 +289,7 @@ def payment_summary(clinic_id: int = 0) -> dict:
                     visit_status = "Cancelled"
                 elif status == "completed":
                     visit_status = "Attended"
+                amount = _amount_value(row)
                 recent.append(
                     {
                         "id": row["id"],
@@ -289,12 +301,15 @@ def payment_summary(clinic_id: int = 0) -> dict:
                         "payment_status": pay_key,
                         "payment": pay_label,
                         "visit_status": visit_status,
+                        "amount": amount,
+                        "payment_notes": (row.get("payment_notes") or "").strip(),
                     }
                 )
     return {
         "paid": counts["paid"],
         "pending": counts["pending"],
         "unpaid": counts["unpaid"],
+        "total_collected": round(total_collected, 2),
         "recent": recent,
         "clinic_web_appointments_path": "/appointments",
         "clinic_web_support_path": "/support",
@@ -629,8 +644,20 @@ def empty_patient(name: str) -> dict:
     }
 
 
+def _amount_value(row) -> float | None:
+    raw = row.get("amount")
+    if raw is None:
+        return None
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if value >= 0 else None
+
+
 def _appointment_item(row) -> dict:
-    pay_label, pay_class = PAYMENT_UI.get(row["payment_status"], ("Pending", "pill-pending"))
+    pay_key = (row["payment_status"] or "pending").strip().lower()
+    pay_label, pay_class = PAYMENT_UI.get(pay_key, ("Pending", "pill-pending"))
     status = row["status"]
     visit_status = "Confirmed"
     visit_class = ""
@@ -639,6 +666,8 @@ def _appointment_item(row) -> dict:
         visit_class = "pill-inactive"
     elif status == "completed":
         visit_status = "Attended"
+    amount = _amount_value(row)
+    notes = (row.get("payment_notes") or "").strip()
     return {
         "id": row["id"],
         "patient": row["patient_name"],
@@ -648,7 +677,10 @@ def _appointment_item(row) -> dict:
         "doctor": row["doctor_name"],
         "reason": row["reason"],
         "payment": pay_label,
+        "payment_status": pay_key,
         "payment_class": pay_class,
+        "amount": amount,
+        "payment_notes": notes,
         "date": format_display_date(row["start_time"]),
         "date_iso": row["start_time"].strftime("%Y-%m-%d"),
         "status": status,
@@ -783,6 +815,80 @@ def book_appointment(
                     raise ValueError("That doctor already has an appointment at that time.") from exc
                 raise
             return cur.lastrowid
+
+
+def _appointment_row_query() -> str:
+    return """
+        SELECT a.*, p.full_name AS patient_name, p.phone AS patient_phone,
+               d.name AS doctor_name
+        FROM appointments a
+        JOIN patients p ON p.id = a.patient_id
+        JOIN doctors d ON d.id = a.doctor_id
+        WHERE a.id = %s AND p.clinic_id = %s
+        LIMIT 1
+    """
+
+
+def get_appointment_by_id(appointment_id: int, clinic_id: int = 0) -> dict | None:
+    with db_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(_appointment_row_query(), (appointment_id, clinic_id))
+            row = cur.fetchone()
+            if not row:
+                return None
+            return _appointment_item(row)
+
+
+def update_appointment_clinic(
+    appointment_id: int,
+    clinic_id: int = 0,
+    *,
+    attended: bool | None = None,
+    payment_status: str | None = None,
+    amount: float | None = None,
+    payment_notes: str | None = None,
+) -> dict:
+    existing = get_appointment_by_id(appointment_id, clinic_id)
+    if not existing:
+        raise ValueError("Appointment not found.")
+    if attended is True and existing["status"] != "completed":
+        set_appointment_status(appointment_id, "attended", clinic_id)
+    elif attended is False and existing["status"] == "completed":
+        with db_conn() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE appointments SET status = 'confirmed' WHERE id = %s",
+                    (appointment_id,),
+                )
+    updates: list[str] = []
+    params: list = []
+    if payment_status is not None:
+        pay_key = payment_status.strip().lower()
+        if pay_key not in PAYMENT_UI:
+            raise ValueError("Payment must be paid, pending, or unpaid.")
+        updates.append("payment_status = %s")
+        params.append(pay_key)
+    if amount is not None:
+        if amount < 0:
+            raise ValueError("Amount cannot be negative.")
+        updates.append("amount = %s")
+        params.append(round(float(amount), 2))
+    if payment_notes is not None:
+        note = payment_notes.strip()[:500]
+        updates.append("payment_notes = %s")
+        params.append(note or None)
+    if updates:
+        with db_conn() as conn:
+            with conn.cursor() as cur:
+                params.append(appointment_id)
+                cur.execute(
+                    f"UPDATE appointments SET {', '.join(updates)} WHERE id = %s",
+                    params,
+                )
+    item = get_appointment_by_id(appointment_id, clinic_id)
+    if not item:
+        raise ValueError("Appointment not found.")
+    return item
 
 
 def set_appointment_status(appointment_id: int, action: str, clinic_id: int = 0) -> None:
